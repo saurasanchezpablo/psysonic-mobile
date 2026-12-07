@@ -28,7 +28,8 @@ These come from octo-fiesta and are reported upstream:
 - **Favourites** on a streaming track or album start its download, but the star is never saved.
   The heart shows until the app restarts. Favourite the library copy once it is downloaded.
 - **New playlist from a selection** (or from the queue) drops streaming tracks. Adding them to an
-  existing playlist works: octo-fiesta downloads each track first, so it can take a while.
+  existing playlist works: octo-fiesta downloads each track first, about a minute per track.
+  Psysonic waits up to 10 minutes per add, so add more than about ten streaming tracks in parts.
 - **Artists** from the native Tidal provider report 0 albums and are hidden from search. Their
   songs and albums still show, and the artist page opens from them.
 - Artist links of streaming **playlists** ("curator") lead to "artist not found".
@@ -39,6 +40,8 @@ Limits in Psysonic:
   download the library copy (search for it again: the streaming album page keeps its old ids).
 - Multi-server browse, the car's Artists and Albums tabs, and advanced search with filters only
   show the library.
+- With a music-folder selection active, streaming album and artist pages don't open (the folder
+  scope stays strict). Select all folders to browse streaming items.
 
 ## Test server (harness)
 
