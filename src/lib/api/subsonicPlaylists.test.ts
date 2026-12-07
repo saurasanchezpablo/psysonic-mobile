@@ -162,7 +162,12 @@ describe('subsonicPlaylists batching', () => {
     expect(apiForServerMock).toHaveBeenCalledWith('server-b', 'updatePlaylist.view', {
       playlistId: 'shared',
       songIdToAdd: ['song-1'],
-    });
+    }, 75_000);
+  });
+
+  it('gives an add a minute per song: a proxy may download each before it answers', async () => {
+    await addSongsToPlaylist('pl1', ['a', 'b', 'c']);
+    expect(apiMock).toHaveBeenCalledWith('updatePlaylist.view', { playlistId: 'pl1', songIdToAdd: ['a', 'b', 'c'] }, 195_000);
   });
 
   it('chunks song ids for GET batching', () => {

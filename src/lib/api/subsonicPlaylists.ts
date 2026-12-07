@@ -59,9 +59,13 @@ function callPlaylistApi<T>(
   serverId: string | undefined,
   endpoint: string,
   params: Record<string, unknown>,
+  timeout?: number,
 ): Promise<T> {
-  return serverId ? apiForServer<T>(serverId, endpoint, params) : api<T>(endpoint, params);
+  return serverId ? apiForServer<T>(serverId, endpoint, params, timeout) : api<T>(endpoint, params, timeout);
 }
+
+/** A proxy (octo-fiesta) downloads each added streaming track before it answers. */
+const playlistAddTimeoutMs = (count: number) => 15_000 + count * 60_000;
 
 export function applyNativePlaylistSmartMetadata(
   playlists: readonly SubsonicPlaylist[],
@@ -199,7 +203,9 @@ export async function createPlaylist(name: string, songIds?: string[], serverId?
 export async function addSongsToPlaylist(id: string, songIdsToAdd: string[], serverId?: string): Promise<void> {
   if (songIdsToAdd.length === 0) return;
   for (const batch of chunkSongIdsForSubsonicGet(songIdsToAdd)) {
-    await callPlaylistApi(serverId, 'updatePlaylist.view', { playlistId: id, songIdToAdd: batch });
+    await callPlaylistApi(
+      serverId, 'updatePlaylist.view', { playlistId: id, songIdToAdd: batch }, playlistAddTimeoutMs(batch.length),
+    );
   }
   schedulePinnedPlaylistSync(id, serverId);
 }
