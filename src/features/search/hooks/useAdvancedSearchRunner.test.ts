@@ -428,17 +428,15 @@ describe('useAdvancedSearchRunner multi-server readiness', () => {
 });
 
 describe('useAdvancedSearchRunner streaming items', () => {
-  it('adds the server\'s external hits to a local win once search3 answers', async () => {
+  type R = { artists: never[]; albums: never[]; songs: ReturnType<typeof song>[] };
+  const song = (id: string, isExternal?: boolean) =>
+    ({ id, title: id, artist: 'A', album: 'Al', albumId: 'al', duration: 1, isExternal });
+
+  async function localWinThenNetwork(networkSongs: ReturnType<typeof song>[]) {
     useAuthStore.setState({ libraryBrowseServerIds: ['a'], musicFoldersByServer: {} });
-    const song = (id: string, isExternal?: boolean) =>
-      ({ id, title: id, artist: 'A', album: 'Al', albumId: 'al', duration: 1, isExternal });
     const local = { artists: [], albums: [], songs: [song('s1')] };
     vi.mocked(raceBrowseWithLocalFallback).mockResolvedValue({ source: 'local', result: local, durationMs: 1 });
-    networkBrowseFullSearchMock.mockResolvedValue({
-      artists: [],
-      albums: [],
-      songs: [song('s1', false), song('s9', false), song('ext-tidal-song-1', true)],
-    });
+    networkBrowseFullSearchMock.mockResolvedValue({ artists: [], albums: [], songs: networkSongs });
     const state = setters();
     const { result } = renderHook(() => useAdvancedSearchRunner({
       serverId: 'a',
@@ -451,14 +449,23 @@ describe('useAdvancedSearchRunner streaming items', () => {
       songsServerOffset: 0,
       ...state,
     }));
-
     await act(async () => { await result.current.runBasicSearch('harbor'); });
-
-    expect(state.setResults).toHaveBeenLastCalledWith({
-      artists: [],
-      albums: [],
-      songs: [song('s1'), song('ext-tidal-song-1', true)],
-    });
     expect(state.setLocalMode).toHaveBeenLastCalledWith(true);
+    const update = state.setResults.mock.lastCall?.[0] as (prev: R | null) => R | null;
+    expect(typeof update).toBe('function');
+    return update;
+  }
+
+  it('adds search3\'s external hits onto the current results, keeping songs loaded meanwhile', async () => {
+    const update = await localWinThenNetwork([song('s1', false), song('s9', false), song('ext-tidal-song-1', true)]);
+    // A "load more" page landed before search3 answered.
+    const current = { artists: [], albums: [], songs: [song('s1'), song('p2')] };
+    expect(update(current)?.songs.map(s => s.id)).toEqual(['s1', 'p2', 'ext-tidal-song-1']);
+  });
+
+  it('leaves the results untouched when search3 has no external hits', async () => {
+    const update = await localWinThenNetwork([song('s1', false), song('s9', false)]);
+    const current = { artists: [], albums: [], songs: [song('s1'), song('p2')] };
+    expect(update(current)).toBe(current);
   });
 });

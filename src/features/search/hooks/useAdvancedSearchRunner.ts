@@ -227,11 +227,17 @@ export function useAdvancedSearchRunner({
           setLocalMode(outcome.source === 'local');
           if (outcome.source === 'local') {
             // The index never holds a proxy's streaming items: add search3's external hits
-            // when it answers (zero limits let only those through the merge).
+            // when it answers (zero limits let only those through the merge), onto the current
+            // results so songs a "load more" added meanwhile stay.
             void network.then(net => {
-              if (net && !isStale()) {
-                commitResults(mergeLiveSearchResults(outcome.result, net, { artists: 0, albums: 0, songs: 0 }));
-              }
+              if (!net || isStale()) return;
+              setResults(prev => {
+                if (!prev) return prev;
+                const merged = mergeLiveSearchResults(prev, net, { artists: 0, albums: 0, songs: 0 });
+                const added = merged.artists.length + merged.albums.length + merged.songs.length
+                  - prev.artists.length - prev.albums.length - prev.songs.length;
+                return added > 0 ? merged : prev;
+              });
             });
           }
           return;
