@@ -149,7 +149,10 @@ case "${1:-}" in
     start
     cd "$REPO"
     npm run --silent prebuild:release-notes >/dev/null # src/generated is git-ignored
-    OCTO_E2E_URL="$OCTO" OCTO_E2E_ND_URL="$ND" OCTO_E2E_STATE="$S" npx vitest run src/test/octoFiesta.e2e.test.ts
+    # One file after the other, so the tracks one of them downloads can't change what the other checks.
+    for t in octoFiesta orbitOctoFiesta; do
+      OCTO_E2E_URL="$OCTO" OCTO_E2E_ND_URL="$ND" OCTO_E2E_STATE="$S" npx vitest run "src/test/$t.e2e.test.ts"
+    done
     ;;
   *) echo "usage: $0 start|stop|test" >&2; exit 2 ;;
 esac

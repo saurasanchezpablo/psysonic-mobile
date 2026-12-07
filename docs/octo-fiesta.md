@@ -11,6 +11,11 @@ id, and the `ext-…` id keeps working.
 - Add the server with **octo-fiesta's address** (port 5274 by default), not Navidrome's, and your
   Navidrome username and password.
 - One Navidrome account per person. Each user needs their own account, also for Orbit sessions.
+- **Orbit** sessions work with streaming tracks too: guests suggest them, the host approves and
+  plays them, and everyone stays in sync, also after octo-fiesta downloads one mid-session. Host
+  and guests need this build for that. An unmodified Psysonic in the session still works with
+  library tracks; streaming tracks then take about a minute to suggest (octo-fiesta downloads them
+  first) and can start out of sync once downloaded.
 
 ## Settings
 
@@ -50,7 +55,7 @@ without Docker. A small fake provider (`fake-provider.mjs`) stands in for Tidal,
 needed.
 
 ```sh
-scripts/octo-fiesta-e2e/harness.sh test    # fresh server, e2e tests (src/test/octoFiesta.e2e.test.ts), stop
+scripts/octo-fiesta-e2e/harness.sh test    # fresh server, e2e tests (src/test/*.e2e.test.ts), stop
 scripts/octo-fiesta-e2e/harness.sh start   # fresh server, left running for manual checks
 scripts/octo-fiesta-e2e/harness.sh stop
 ```
@@ -64,10 +69,14 @@ scripts/octo-fiesta-e2e/harness.sh stop
 
 **Real:** Navidrome, octo-fiesta and its SquidWTF provider in Tidal mode. That includes `ext-…`
 ids, download on first stream, tagging, the rescan and the switch to a library id,
-playlist-as-album results, LRCLIB lyrics lookup and the search merge.
+playlist-as-album results, LRCLIB lyrics lookup and the search merge. The Orbit e2e
+(`orbitOctoFiesta.e2e.test.ts`) runs two app instances, host `alice` and guest `bob`, in one test
+process, each with its own modules and the Orbit hooks mounted.
 
 **Fake:** the Tidal instance and LRCLIB, served by `fake-provider.mjs`. It has one artist, one
 four-track album (one track is slow to download) and one playlist. Every track is the same
 20-second tone. Ids are `ext-squidwtf-…` rather than `ext-tidal-…`. The fake album search matches
 titles only, so artists report 0 albums as with the native Tidal provider. Cover images point at
-resources.tidal.com, where the fake ids don't exist, so external covers answer 404.
+resources.tidal.com, where the fake ids don't exist, so external covers answer 404. In the Orbit
+e2e the audio engine is faked as well: a stream starts at once and its position advances in real
+time.
