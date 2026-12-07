@@ -202,7 +202,9 @@ export function useOrbitHost(): void {
       const resolved = await Promise.all(pending.map(async q => {
         try {
           const song = await getSongForServer(serverId, q.trackId);
-          return song ? { q, track: songToTrack(song) } : null;
+          // Keep the suggested id (a proxy answers for a downloaded streaming track with its
+          // new id): the guest's pending list and the attribution both match on it.
+          return song ? { q, track: { ...songToTrack(song), id: q.trackId } } : null;
         } catch {
           return null;
         }

@@ -131,7 +131,7 @@ Every screen with the session bar has a `?` icon between settings and X that ope
 - **Separate accounts.** Each participant needs their own Navidrome user. If a host and guest log in as the same user, their outbox playlists collide and suggestions get lost. This is a hard limit of the current design — Orbit identifies participants by username.
 - **Public server address for remote guests.** Guests outside your home network need your server reachable at a public hostname. The start modal warns you if you're currently connected via a LAN address.
 - **Host presence matters.** Guests auto-leave after 5 minutes of no host activity. Shorter reconnects (network blips, phone screen off, whatever) are invisible.
-- **Session size.** State is bounded to ~4 KB per playlist comment. Two caps keep it there: the suggestion history holds the 64 most recent entries, and the published upcoming queue is capped at 30 tracks (with a `+ N more` count for the rest). Neither limits the host's own playback queue, which is local and unbounded.
+- **Session size.** State is bounded to ~4 KB per playlist comment. Two caps keep it there: the suggestion history holds the 64 most recent entries, and the published upcoming queue is capped at 30 tracks (with a `+ N more` count for the rest). Neither limits the host's own playback queue, which is local and unbounded. A guest's outbox comment carries at most 32 pending suggestions at a time; a longer bulk suggestion goes out in batches as the host records them.
 
 ---
 
@@ -151,7 +151,7 @@ Every session creates two kinds of playlists on the server (names are stable and
 | Playlist | Who owns it | What's in it |
 |---|---|---|
 | `__psyorbit_<sid>__` | host | Canonical session state (4 KB JSON blob) in the playlist **comment**. Track list is always empty. |
-| `__psyorbit_<sid>_from_<user>__` | each participant | Outbox. Comment holds a heartbeat timestamp; the track list holds pending guest suggestions. |
+| `__psyorbit_<sid>_from_<user>__` | each participant | Outbox. Comment holds a heartbeat timestamp and the guest's pending suggestions; with an older host the suggestions go in the track list instead. |
 
 `<sid>` is 8 lowercase hex characters. Note the trailing `__` on **both** names — it terminates the session name as well as the outbox name, which is what lets a single pattern recognise either.
 
@@ -183,9 +183,9 @@ Both paste paths (`Ctrl+V` anywhere, and the Join modal) then check the decoded 
 
 Fired every 2.5 s from `useOrbitHost`:
 
-1. **Sweep all outboxes.** List every `__psyorbit_<sid>_from_<user>__` playlist. For each one, read the current tracklist (= new suggestions from that guest) and the heartbeat timestamp from the comment.
+1. **Sweep all outboxes.** List every `__psyorbit_<sid>_from_<user>__` playlist. For each one, read the new suggestions from that guest (the comment's `s` plus the tracklist) and the heartbeat timestamp from the comment.
 2. **Apply snapshots to state.** Rebuild the `participants` array from heartbeat freshness (anyone with a heartbeat < 30 s old is "alive"). Append new suggestions to `state.queue` as `OrbitQueueItem { trackId, addedBy, addedAt }`, deduped by `(user, trackId)` and skipping muted or over-cap guests. `maxUsers` is enforced here — the host is the only writer, so it's the only place the cap can actually hold; earliest joiners win.
-3. **Clear each swept outbox's tracklist** (heartbeat stays). Single-pass consume — a track the host has seen is the host's problem now, not the outbox's.
+3. **Clear each swept outbox's tracklist** (the comment stays: it is the guest's). Single-pass consume — a track the host has seen is the host's problem now, not the outbox's. Suggestions in the comment are consumed by the guest instead: it leaves out the ones it sees recorded in `state.queue`.
 4. **Merge into player queue** (when auto-approve is on, and the suggestion isn't host-authored, already merged, or declined). Each merged track gets sprinkled at a random position in the upcoming range so host picks and guest suggestions interleave.
 5. **Maybe shuffle.** If auto-shuffle is on and the interval elapsed, two lists move: `state.queue` (the guest-facing suggestion history) and the host's own upcoming play queue, both Fisher–Yates. `state.lastShuffle` is rewritten even when a list was too short to reorder, so the interval can't turn into a tight retry loop.
 6. **Snapshot playback.** Write `isPlaying`, `positionMs`, `positionAt` (wall-clock), `currentTrack`, a 30-item slice of the upcoming play queue (`playQueue`) plus its untruncated length (`playQueueTotal`), and a refreshed copy of the host's transition prefs into the state blob.
@@ -205,14 +205,14 @@ Fired from `useOrbitGuest` — fast polling (500 ms) until the first successful 
 1. **Read the session playlist comment** via `getPlaylist.view`. Parse the OrbitState. An unreadable result (playlist deleted, empty comment, unparseable JSON, version mismatch) is treated as session-ended — the host almost certainly ended the session and the `ended: true` write was missed because we polled after the subsequent delete.
 2. **Host-timeout check.** `state.positionAt` older than 5 min → host-timeout exit. This runs *before* the `ended` check: a host that stopped writing never gets to set `ended` in the first place.
 3. **Reconcile pending suggestions.** For every trackId the local client has submitted, check whether it appeared in `state.playQueue` or `state.currentTrack` — the host's *playable* queue, not `state.queue`, which is the suggestion history and fills up even under manual approval. If so, drop it from the local pending list.
-   Then handle the lost-update race: a suggestion still missing from `state.queue` past a grace window was probably wiped by a racing sweep-clear, so re-send it (the host dedupes by `(user, trackId)`, so this is idempotent). Give up after 45 s so the row can't hang forever.
+   Then handle the lost-update race: a suggestion still missing from `state.queue` past a grace window was probably wiped by a racing sweep-clear (or, in the comment, overwritten by a heartbeat that was already in flight), so re-send it (the host dedupes by `(user, trackId)`, so this is idempotent). Give up after 45 s so the row can't hang forever.
 4. **Check session end:** `state.ended === true` → exit modal.
 5. **Check kick / remove:** local username in `state.kicked` → kicked. An entry in `state.removed` counts only when its timestamp is newer than our own join time, otherwise a stale marker from a previous session-life would bounce us straight back out on re-join.
 6. **Auto-sync to host.** Three cases:
    - Different track at host → load it locally (`playTrack`), seek to `estimateLivePosition(state, now)`, mirror `isPlaying`. Never touches the local player if the guest has locally diverged (paused on their own). A track that simply ended does *not* count as divergence — it's told apart from a manual pause by the playback position sitting at ~0.
    - Same track, play/pause flipped at host → mirror only if the guest hasn't locally diverged since the last tick.
    - First tick after join → mirror unconditionally (initial sync).
-7. **Heartbeat tick** (independent, every 10 s): write `{ ts: Date.now() }` into the guest outbox comment.
+7. **Heartbeat tick** (independent, every 10 s): write `{ ts: Date.now() }` into the guest outbox comment, plus `s`: the pending suggestions not yet recorded for this guest.
 
 ### Data flow
 
@@ -294,6 +294,7 @@ interface OrbitState {
   ended?: boolean;
   settings?: OrbitSettings;
   suggestionBlocked?: string[];                        // muted usernames
+  commentSuggestions?: boolean;  // host reads suggestions from the outbox comment
 }
 
 interface OrbitQueueItem {
@@ -334,14 +335,22 @@ interface OrbitTransitionSettings {
 /** The outbox playlist's comment. */
 interface OrbitOutboxMeta {
   ts: number;                  // wall-clock ms of this heartbeat
+  s?: string[];                // pending suggestions (≤32), when the host sets commentSuggestions
 }
 ```
 
 **Version handling is strict today:** `parseOrbitState` rejects any blob whose `v` is not exactly `3`, so a client that publishes a higher version is invisible to every current build rather than partially understood. Additive fields are therefore introduced as *optional* and do not bump `v`.
 
-Readers should be liberal about the rest: the outbox parser already ignores everything in the comment except `ts`, and `currentTrack` is not validated field-by-field — a malformed item degrades attribution in the UI, not correctness.
+Readers should be liberal about the rest: the outbox parser ignores everything in the comment except `ts` and `s` (and an older host reads only `ts`), and `currentTrack` is not validated field-by-field — a malformed item degrades attribution in the UI, not correctness.
 
 **Size budget.** The blob is capped at 4 KB of serialised JSON. The write path (`serialiseOrbitStateForWire`) does not throw when it would overflow — it sheds, in order: oldest entries from the suggestion history, then the tail of the published `playQueue`, retrying after each drop. Only the *published* blob shrinks; the host's local state keeps everything. This matters more than it looks: an earlier version threw instead, the host swallowed the error and retried the same too-large state forever, and every guest froze and eventually timed out. `serialiseOrbitState` (the throwing variant, `OrbitStateTooLarge`) still exists for callers that want to handle the overflow themselves.
+
+### Streaming tracks (proxy servers)
+
+A proxy such as [octo-fiesta](docs/octo-fiesta.md) adds a streaming catalogue with ids like `ext-tidal-song-123`. Two things about those ids shape the protocol:
+
+- **Adding one to a playlist downloads it.** octo-fiesta resolves `songIdToAdd` to a library id, downloading the track and waiting for the rescan first (about a minute), or fails. So guests don't put suggestions in the outbox track list when the host can read them elsewhere: a host that sets `commentSuggestions` in the state reads them from the outbox comment (`s`), which the proxy passes through untouched. A guest of an older host falls back to the track list; an older guest just keeps using it, and this host still reads it. `v` stays 3: both fields are optional.
+- **A downloaded track answers under a new id.** After the rescan `getSong` on the `ext-…` id returns the library id, while the `ext-…` id keeps streaming. Every client therefore keeps the id a track entered the session with (host merge and approval, guest sync, Catch Up, resume) — pending suggestions, attribution and the "is the guest on the host's track" checks all match on it.
 
 ### Cleanup
 
@@ -401,7 +410,7 @@ Everything lives under `src/features/orbit/`, reached from outside through the f
 - `utils/helpers.ts` — session-id generation, state serialisation with the 4 KB shed strategy, outbox-name parsing, `suggestionKey`, the coalescing runner.
 - `utils/stateMath.ts` — pure state folds: participant rebuild with `maxUsers` enforcement, suggestion dedupe, soft-remove ageing, shuffle, drift computation.
 - `utils/remote.ts` — read/write the state blob and heartbeats; locate a session playlist by id.
-- `utils/sweep.ts` — host-side outbox enumeration, read and single-pass clear.
+- `utils/sweep.ts` — host-side outbox enumeration, read (track list and comment) and single-pass clear of the track list.
 - `utils/moderation.ts` — `kickOrbitParticipant` (ban), `removeOrbitParticipant` (soft remove), `setOrbitSuggestionBlocked` (mute).
 - `utils/cleanup.ts` — app-start orphan sweep across all configured servers.
 - `utils/pendingResend.ts` — guest-side mitigation for the outbox lost-update race.
