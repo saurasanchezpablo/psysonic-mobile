@@ -177,13 +177,17 @@ export async function runNetworkLiveSearch(
   }
 }
 
-/** Keep local ordering; fill remaining slots from network when search3 returns more hits. */
+/**
+ * Keep local ordering; fill remaining slots from network when search3 returns more hits.
+ * Items the server marks `isExternal` (a proxy's streaming results, never in the local
+ * index) are added past the limit, so a full local page cannot hide them.
+ */
 export function mergeLiveSearchResults(
   primary: SearchResults,
   supplement: SearchResults,
   limits: { artists: number; albums: number; songs: number } = LIVE_SEARCH_LIMITS,
 ): SearchResults {
-  const mergeSlice = <T extends { id: string; serverId?: string }>(
+  const mergeSlice = <T extends { id: string; serverId?: string; isExternal?: boolean }>(
     primaryItems: T[],
     extraItems: T[],
     limit: number,
@@ -192,7 +196,7 @@ export function mergeLiveSearchResults(
     const seenRawIds = new Set(primaryItems.map(i => i.id));
     const out = [...primaryItems];
     for (const item of extraItems) {
-      if (out.length >= limit) break;
+      if (out.length >= limit && !item.isExternal) continue;
       const key = ownedEntityKey(item);
       if (seen.has(key) || (!item.serverId && seenRawIds.has(item.id))) continue;
       seen.add(key);

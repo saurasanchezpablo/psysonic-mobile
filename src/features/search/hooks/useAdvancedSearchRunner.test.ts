@@ -40,6 +40,7 @@ vi.mock('@/lib/library/browseTextSearch', () => ({
   runNetworkBrowseFullSearch: networkBrowseFullSearchMock,
 }));
 
+import { raceBrowseWithLocalFallback } from '@/lib/library/browseTextSearch';
 import { useAdvancedSearchRunner } from './useAdvancedSearchRunner';
 
 function setters() {
@@ -423,5 +424,41 @@ describe('useAdvancedSearchRunner multi-server readiness', () => {
     });
 
     expect(state.setResults).toHaveBeenCalledTimes(callsAfterSearch);
+  });
+});
+
+describe('useAdvancedSearchRunner streaming items', () => {
+  it('adds the server\'s external hits to a local win once search3 answers', async () => {
+    useAuthStore.setState({ libraryBrowseServerIds: ['a'], musicFoldersByServer: {} });
+    const song = (id: string, isExternal?: boolean) =>
+      ({ id, title: id, artist: 'A', album: 'Al', albumId: 'al', duration: 1, isExternal });
+    const local = { artists: [], albums: [], songs: [song('s1')] };
+    vi.mocked(raceBrowseWithLocalFallback).mockResolvedValue({ source: 'local', result: local, durationMs: 1 });
+    networkBrowseFullSearchMock.mockResolvedValue({
+      artists: [],
+      albums: [],
+      songs: [song('s1', false), song('s9', false), song('ext-tidal-song-1', true)],
+    });
+    const state = setters();
+    const { result } = renderHook(() => useAdvancedSearchRunner({
+      serverId: 'a',
+      indexEnabled: true,
+      loadingMoreSongs: false,
+      songsHasMore: false,
+      activeSearch: null,
+      basicSearchMode: true,
+      localMode: false,
+      songsServerOffset: 0,
+      ...state,
+    }));
+
+    await act(async () => { await result.current.runBasicSearch('harbor'); });
+
+    expect(state.setResults).toHaveBeenLastCalledWith({
+      artists: [],
+      albums: [],
+      songs: [song('s1'), song('ext-tidal-song-1', true)],
+    });
+    expect(state.setLocalMode).toHaveBeenLastCalledWith(true);
   });
 });
