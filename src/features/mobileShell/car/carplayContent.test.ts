@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   withQueueSource: vi.fn((_source: unknown, start: () => unknown) => start()),
   loadHomeChronologicalFeed: vi.fn(),
   resolveAlbum: vi.fn(),
+  resolveArtist: vi.fn(),
   runLocalRandomSongs: vi.fn(),
   getRandomSongsForServer: vi.fn(),
   getAlbumListForServer: vi.fn(async (..._args: unknown[]) => [] as unknown[]),
@@ -84,7 +85,11 @@ vi.mock('@/store/authStore', () => ({
   },
 }));
 vi.mock('./carplayCovers', () => ({ attachCarPlayCovers: vi.fn(async () => null) }));
-vi.mock('@/store/mediaResolver', async importOriginal => ({ ...(await importOriginal<object>()), resolveAlbum: mocks.resolveAlbum }));
+vi.mock('@/store/mediaResolver', async importOriginal => ({
+  ...(await importOriginal<object>()),
+  resolveAlbum: mocks.resolveAlbum,
+  resolveArtist: mocks.resolveArtist,
+}));
 
 import { carPlayCommand, carPlayList, carPlayPlay, carPlayState, _resetCarPlayContentForTest } from './carplayContent';
 import { buildTracksForOfflineCard, hydrateOfflineLibraryCards } from '@/features/offline';
@@ -252,6 +257,18 @@ describe('carplayContent', () => {
     ]);
     // The album's play all / shuffle / tracks follow.
     expect(list.sections[1].items.map(item => item.node)[0]).toContain('playall');
+  });
+
+  it('an artist the index lacks (a proxy\'s streaming artist) lists its albums from the server', async () => {
+    mocks.resolveArtist.mockResolvedValue({
+      artist: { id: 'ext-tidal-artist-1', name: 'Streaming' },
+      albums: [{ id: 'ext-tidal-album-1', name: 'Online', artist: 'Streaming', songCount: 1, duration: 1 }],
+    });
+    const list = await carPlayList('artist|srv|ext-tidal-artist-1');
+    expect(mocks.resolveArtist).toHaveBeenCalledWith('srv', 'ext-tidal-artist-1');
+    expect(list.sections[0].items).toEqual([
+      expect.objectContaining({ node: 'album|srv|ext-tidal-album-1', title: 'Online' }),
+    ]);
   });
 
   it('takes the artist id from the album tracks when the playing track lacks it', async () => {

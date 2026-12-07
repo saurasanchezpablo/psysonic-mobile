@@ -39,7 +39,7 @@ import { buildAndPlayLuckyMix } from '@/features/randomMix';
 import { deriveEffectiveLibraryBrowseServerIds } from '@/lib/library/libraryBrowseScope';
 import { songToTrack } from '@/lib/media/songToTrack';
 import type { Track } from '@/lib/media/trackTypes';
-import { resolveAlbum } from '@/store/mediaResolver';
+import { resolveAlbum, resolveArtist } from '@/store/mediaResolver';
 import { useAuthStore } from '@/store/authStore';
 import { useLibraryIndexStore } from '@/store/libraryIndexStore';
 import { useLocalPlaybackStore } from '@/store/localPlaybackStore';
@@ -365,7 +365,10 @@ async function artistsList(): Promise<CarPlayList> {
 
 async function artistList(serverId: string, artistId: string): Promise<CarPlayList> {
   const loaded = await loadArtistFromLibraryIndex(serverId, artistId);
-  const albums = loaded ? [...loaded.albums, ...loaded.appearsOnAlbums] : [];
+  // The index lacks a proxy's streaming artists (e.g. the one now playing): ask the server.
+  const albums = loaded
+    ? [...loaded.albums, ...loaded.appearsOnAlbums]
+    : (await resolveArtist(serverId, artistId))?.albums ?? [];
   if (albums.length === 0) return empty();
   return { sections: [{ items: albumRows(albums, serverId) }] };
 }
