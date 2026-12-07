@@ -225,7 +225,7 @@ export async function suggestOrbitTrack(trackId: string, trackServerId?: string)
     throw new Error('Track belongs to another server');
   }
 
-  await ensureTrackInOutbox(outboxPlaylistId, trackId, serverId);
+  await sendOrbitSuggestions(outboxPlaylistId, [trackId], serverId);
   if (!orbitBindingIsCurrent({
     bindingRevision,
     role: 'guest',
@@ -257,6 +257,27 @@ export async function suggestOrbitTracks(tracks: ReadonlyArray<{ id: string; ser
       showToast(i18n.t('orbit.ctxSuggestFailed'), 3000, 'error');
     }
   }
+}
+
+/**
+ * Guest: hand suggestions to the host. A host that reads the outbox comment
+ * gets them there, together with the ones still pending; otherwise they are
+ * appended to the outbox track list, which a proxy like octo-fiesta resolves
+ * by downloading each streaming track first.
+ */
+export async function sendOrbitSuggestions(
+  outboxPlaylistId: string,
+  trackIds: readonly string[],
+  serverId: string,
+): Promise<void> {
+  const { state, sessionId, pendingSuggestions } = useOrbitStore.getState();
+  const user = useAuthStore.getState().servers.find(server => server.id === serverId)?.username;
+  if (state?.commentSuggestions && sessionId && user) {
+    const pending = [...new Set([...pendingSuggestions, ...trackIds])];
+    await writeOrbitHeartbeat(outboxPlaylistId, orbitOutboxPlaylistName(sessionId, user), serverId, pending);
+    return;
+  }
+  for (const trackId of trackIds) await ensureTrackInOutbox(outboxPlaylistId, trackId, serverId);
 }
 
 /**

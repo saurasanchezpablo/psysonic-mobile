@@ -106,6 +106,11 @@ export interface OrbitState {
    * before they reach the approval list. Symmetric — host can re-enable.
    */
   suggestionBlocked?: string[];
+  /**
+   * The host reads guest suggestions from the outbox comment (`OrbitOutboxMeta.s`). Guests of a
+   * host without it append to the outbox track list instead.
+   */
+  commentSuggestions?: boolean;
 }
 
 /**
@@ -161,10 +166,16 @@ export const ORBIT_DEFAULT_SETTINGS: OrbitSettings = {
   shuffleIntervalMin: 15,
 };
 
-/** What the guest's outbox-playlist comment holds (heartbeat only, for now). */
+/** What the guest's outbox-playlist comment holds. */
 export interface OrbitOutboxMeta {
   /** Wall-clock ms of this heartbeat. */
   ts: number;
+  /**
+   * Suggested track ids the host hasn't recorded yet, for a host that sets `commentSuggestions`.
+   * Unlike the track list, a proxy server doesn't resolve (download) them, and no host
+   * sweep-clear can wipe one before it's recorded.
+   */
+  s?: string[];
 }
 
 /** Our self-imposed limit on serialised `OrbitState`. Drop oldest non-essential fields if exceeded. */
@@ -211,6 +222,7 @@ export function makeInitialOrbitState(args: {
     playQueue: [],
     playQueueTotal: 0,
     settings: { ...ORBIT_DEFAULT_SETTINGS },
+    commentSuggestions: true,
   };
 }
 
