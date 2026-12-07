@@ -202,6 +202,18 @@ describe('useDiscCoverRef', () => {
     expect(result.current?.cacheEntityId).toBe('dc-al-btw:2');
   });
 
+  it('uses the album cover for a proxy\'s streaming album behind Navidrome', () => {
+    const serverId = 'srv-octo';
+    useAuthStore.getState().setSubsonicServerIdentity(serverId, {
+      type: 'navidrome',
+      serverVersion: '0.65.0',
+      openSubsonic: true,
+    });
+    const song = { id: 'ext-tidal-song-1', albumId: 'ext-tidal-album-1', coverArt: 'ext-tidal-song-1', discNumber: 2, serverId };
+    const { result } = renderHook(() => useDiscCoverRef(song, scopeFor(serverId)));
+    expect(result.current?.fetchCoverArtId).toBe('ext-tidal-album-1');
+  });
+
   it('falls back to the disc track cover id on non-Navidrome servers', () => {
     const serverId = 'srv-other';
     useAuthStore.getState().setSubsonicServerIdentity(serverId, {

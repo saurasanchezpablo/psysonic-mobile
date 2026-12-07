@@ -12,7 +12,7 @@ import {
   resolveDistinctDiscCoversForAlbum,
   resolvePlaybackCoverScope,
 } from './ref';
-import { songHasDiscSpecificCover } from './resolveEntry';
+import { isFetchOnlyCoverId, songHasDiscSpecificCover } from './resolveEntry';
 import { isNavidromeServer } from '@/lib/server/subsonicServerIdentity';
 import { coverServerScopeForServerId } from './serverScope';
 import { resolveServerIdForIndexKey } from '@/lib/server/serverLookup';
@@ -432,7 +432,8 @@ export function useDiscCoverRef(
   const discRef = useMemo(() => {
     if (!isNavidrome) return undefined;
     const al = albumId?.trim();
-    if (!al || discNumber == null) return undefined;
+    // A fetch-only album id (a proxy's `ext-*` streaming album) has no Navidrome disc art.
+    if (!al || discNumber == null || isFetchOnlyCoverId(al)) return undefined;
     return navidromeDiscCoverRef(al, discNumber, serverScope);
     // serverScope keyed via the stable `scopeKey` string.
     // eslint-disable-next-line react-hooks/exhaustive-deps
