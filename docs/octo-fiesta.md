@@ -6,10 +6,43 @@ playlist results. Those items have ids like `ext-tidal-song-123`. The first time
 octo-fiesta downloads it into the Navidrome library. After the rescan it has a normal Navidrome
 id, and the `ext-…` id keeps working.
 
+## Install on Android
+
+This build is called **Fiesta Player** (application id `cloud.theolympus.fiesta`) and is based on
+Psysonic. It installs next to the official Psysonic app and keeps its own data, so sign in again.
+
+1. Copy the APK to the phone and open it. Allow installs from that app when Android asks.
+2. The APK is signed with a debug key, so Play Protect may warn about it: choose **More details →
+   Install anyway**.
+3. An update installs over the app only when it is signed with the same key. An APK built
+   elsewhere, such as the CI one, needs the old app uninstalled first. That removes its sign-in
+   and downloads.
+
+To build the APK yourself, see `MOBILE.md` → Building (Android SDK, NDK 28.2.13676358, JDK 17,
+Rust with the `aarch64-linux-android` target):
+
+```sh
+npm ci
+npx tauri android init --ci
+node src-tauri/android/patch-gen.mjs
+npx tauri icon src-tauri/icons/ios-app-icon.png   # also rewrites src-tauri/icons: git checkout src-tauri/icons
+PSY_MOBILE_SHELL=1 PSYSONIC_ANDROID_SIGNING=/path/to/signing.properties \
+  npx tauri android build --ci --apk --target aarch64
+```
+
+`signing.properties` names the key: `storeFile`, `storePassword`, `keyAlias` and `keyPassword`
+(the debug key is `~/.android/debug.keystore`, `android`, `androiddebugkey`, `android`). The APK
+lands in `src-tauri/gen/android/app/build/outputs/apk/universal/release/`. Without a local setup,
+run the **Android** workflow on GitHub (Actions → Android → Run workflow, your branch, mode
+`apk`). It builds **Fiesta Player CI** (`cloud.theolympus.fiesta.ci`), signed with a key that
+changes on every run.
+
 ## Connect
 
 - Add the server with **octo-fiesta's address** (port 5274 by default), not Navidrome's, and your
-  Navidrome username and password.
+  Navidrome username and password. Use the public `https://` address on the phone: a guest on
+  mobile data can't reach a home-network address, and Orbit invites carry the address the host
+  used.
 - One Navidrome account per person. Each user needs their own account, also for Orbit sessions.
 - **Orbit** sessions work with streaming tracks too: guests suggest them, the host approves and
   plays them, and everyone stays in sync, also after octo-fiesta downloads one mid-session. Host
@@ -25,6 +58,25 @@ id, and the `ext-…` id keeps working.
   octo-fiesta does not save `ext-…` tracks in the server play queue. With sync on, Psysonic
   replaces a paused queue with the server's copy after 30 s (on the phone also at start-up), and
   the streaming tracks drop out of it.
+
+## Test on two phones
+
+The test server below fakes the streaming provider, and its Orbit test fakes the audio. Only real
+phones can check the audio, and a session between two people with streaming tracks. You need two phones, each signed in with its
+own Navidrome account through octo-fiesta, both with Play queue sync off.
+
+1. **Audio.** Search for a song that isn't in the library yet (a streaming result) and play it.
+   The first play waits a few seconds while octo-fiesta fetches it. Check seek, next, the lock
+   screen controls and the transition to the next song.
+2. **Start.** Host: **Orbit** tab → **Create a session**, then share the invite link (copy it
+   into a chat).
+3. **Join.** Guest: copy the link, then **Orbit** tab → **Join a session** → paste → Join.
+4. **Suggest.** Guest: tap a streaming song in search (or hold it → Add to Orbit session). Within
+   a few seconds it shows in the host's approval strip. The host accepts it, and both phones play
+   it at the same position. Then turn on **Auto-approve suggestions** in the session settings and
+   suggest another one: it lands in the host's queue at once.
+5. **Mix.** Queue library and streaming songs together, shuffle, pause and resume on the host,
+   and use **Catch up** on the guest after skipping away.
 
 ## Known limits
 
@@ -47,6 +99,8 @@ Limits in Psysonic:
   show the library.
 - With a music-folder selection active, streaming album and artist pages don't open (the folder
   scope stays strict). Select all folders to browse streaming items.
+- **Orbit bulk suggestions** go out 32 at a time: a guest's Play All on a long playlist reaches
+  the host in batches. With more than 64 suggestions waiting at once, some can land twice.
 
 ## Test server (harness)
 
