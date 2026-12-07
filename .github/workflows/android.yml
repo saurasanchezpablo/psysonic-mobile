@@ -161,7 +161,7 @@ jobs:
           apk=$(find src-tauri/gen/android -name '*.apk' -path '*release*' | head -n 1)
           if [ -z "$apk" ]; then echo "::error::No APK found"; exit 1; fi
           mkdir -p out
-          cp "$apk" "out/psysonic-${{ github.run_number }}-ci.apk"
+          cp "$apk" "out/fiesta-player-${{ github.run_number }}-ci.apk"
           ls -la out
 
       - uses: actions/upload-artifact@v7
