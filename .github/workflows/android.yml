@@ -140,7 +140,7 @@ jobs:
       - run: npx tauri android init --ci
 
       # What the Android app needs beyond Tauri's Gradle template (see the script).
-      # PSYSONIC_ANDROID_CI: the test APK gets its own id (dev.psysonic.player.ci), so it
+      # PSYSONIC_ANDROID_CI: the test APK gets its own id (cloud.theolympus.fiesta.ci), so it
       # installs next to the Play and tester builds, and signs with the debug key.
       - run: node src-tauri/android/patch-gen.mjs
         env:

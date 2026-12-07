@@ -406,21 +406,23 @@ const stripRelease = `androidComponents {
     }
 }`;
 
-// The tester APK installs next to the Play version: Play owns `dev.psysonic.player`, an
-// APK with the same id but another signature can only replace it. PSYSONIC_ANDROID_BETA=1
-// builds `dev.psysonic.player.beta` named "Psysonic Beta"; the Kotlin package stays, and
-// every intent, the file provider and the data folder already follow the application id.
-gradle = gradle.replace(applicationIdLine, (match, indent) => `${match}${tagged(`${indent}manifestPlaceholders["appLabel"] = "@string/app_name"
+// Fiesta Player, a build based on Psysonic, has its own application id and name
+// (TRADEMARK.md), so it installs next to Psysonic; the name is `productName` in
+// tauri.android.conf.json. PSYSONIC_ANDROID_BETA=1 builds `cloud.theolympus.fiesta.beta`
+// named "Fiesta Player Beta". The Kotlin package (`dev.psysonic.player`) stays, and every
+// intent, the file provider and the data folder already follow the application id.
+gradle = gradle.replace(applicationIdLine, (match, indent) => `${match}${tagged(`${indent}applicationId = "cloud.theolympus.fiesta"
+${indent}manifestPlaceholders["appLabel"] = "@string/app_name"
 ${indent}manifestPlaceholders["activityLabel"] = "@string/main_activity_title"
 ${indent}if (System.getenv("PSYSONIC_ANDROID_BETA") == "1") {
 ${indent}    applicationIdSuffix = ".beta"
-${indent}    manifestPlaceholders["appLabel"] = "Psysonic Beta"
-${indent}    manifestPlaceholders["activityLabel"] = "Psysonic Beta"
+${indent}    manifestPlaceholders["appLabel"] = "Fiesta Player Beta"
+${indent}    manifestPlaceholders["activityLabel"] = "Fiesta Player Beta"
 ${indent}} else if (System.getenv("PSYSONIC_ANDROID_CI") == "1") {
 ${indent}    // The CI test APK: next to the Play and the tester builds, never in their place.
 ${indent}    applicationIdSuffix = ".ci"
-${indent}    manifestPlaceholders["appLabel"] = "Psysonic CI"
-${indent}    manifestPlaceholders["activityLabel"] = "Psysonic CI"
+${indent}    manifestPlaceholders["appLabel"] = "Fiesta Player CI"
+${indent}    manifestPlaceholders["activityLabel"] = "Fiesta Player CI"
 ${indent}}`)}`);
 // A library that declares a hardware feature as required takes the app away from every device
 // without it on Play (the camera of the QR scan, see the manifest above). The merged manifest

@@ -1,4 +1,5 @@
 {
+  "productName": "Fiesta Player",
   "identifier": "dev.psysonic.player",
   "version": "1.57.0",
   "bundle": {
