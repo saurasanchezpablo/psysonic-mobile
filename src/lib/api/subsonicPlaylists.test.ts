@@ -165,9 +165,12 @@ describe('subsonicPlaylists batching', () => {
     }, 75_000);
   });
 
-  it('gives an add a minute per song: a proxy may download each before it answers', async () => {
+  it('gives an add a minute per song, capped at 10 minutes: a proxy may download each first', async () => {
     await addSongsToPlaylist('pl1', ['a', 'b', 'c']);
     expect(apiMock).toHaveBeenCalledWith('updatePlaylist.view', { playlistId: 'pl1', songIdToAdd: ['a', 'b', 'c'] }, 195_000);
+    const batch = Array.from({ length: PLAYLIST_SONG_ID_GET_BATCH }, (_, i) => `s${i}`);
+    await addSongsToPlaylist('pl1', batch);
+    expect(apiMock).toHaveBeenLastCalledWith('updatePlaylist.view', { playlistId: 'pl1', songIdToAdd: batch }, 600_000);
   });
 
   it('chunks song ids for GET batching', () => {

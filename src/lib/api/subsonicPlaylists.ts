@@ -64,8 +64,12 @@ function callPlaylistApi<T>(
   return serverId ? apiForServer<T>(serverId, endpoint, params, timeout) : api<T>(endpoint, params, timeout);
 }
 
-/** A proxy (octo-fiesta) downloads each added streaming track before it answers. */
-const playlistAddTimeoutMs = (count: number) => 15_000 + count * 60_000;
+/**
+ * octo-fiesta downloads each added streaming track and waits for the library rescan (it spaces
+ * scans 30 s apart) before it answers: about a minute per track. The cap covers an album's worth
+ * and keeps a stalled connection from holding an add for longer.
+ */
+const playlistAddTimeoutMs = (count: number) => Math.min(15_000 + count * 60_000, 10 * 60_000);
 
 export function applyNativePlaylistSmartMetadata(
   playlists: readonly SubsonicPlaylist[],
