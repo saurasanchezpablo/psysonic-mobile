@@ -421,7 +421,8 @@ export const SHORTCUT_ACTION_REGISTRY = {
           if (currentTrack) {
             try {
               const fresh = await getSong(currentTrack.id);
-              const t = fresh ? songToTrack(fresh) : currentTrack;
+              // Keep the queued id even if the server answers under a new one (proxy download).
+              const t = fresh ? { ...songToTrack(fresh), id: currentTrack.id } : currentTrack;
               // No-arg queue: keep the canonical refs, re-bind the current track.
               playTrack(t, undefined, true);
             } catch {
