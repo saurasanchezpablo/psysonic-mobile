@@ -41,7 +41,8 @@ describe('sweepGuestOutboxes', () => {
 
   it('drops malformed comment entries and caps the rest', async () => {
     const ids = Array.from({ length: ORBIT_OUTBOX_SUGGESTION_LIMIT + 5 }, (_, i) => `ext-tidal-song-${i}`);
-    outbox({ ts: 5, s: [42, null, ...ids] });
+    // An empty or oversized id would only bloat the session history the host publishes.
+    outbox({ ts: 5, s: [42, null, '', 'x'.repeat(1500), ...ids] });
     const [snap] = await sweepGuestOutboxes('aaaa1111', 'host', 'srv');
     expect(snap.trackIds).toEqual(ids.slice(0, ORBIT_OUTBOX_SUGGESTION_LIMIT));
   });

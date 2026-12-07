@@ -40,10 +40,11 @@ async function readOutbox(
       try {
         const meta = JSON.parse(playlist.comment) as Partial<OrbitOutboxMeta>;
         if (typeof meta.ts === 'number') ts = meta.ts;
-        // A guest's own payload: keep only string ids, as many as a guest sends at once.
+        // A guest's own payload: keep only id-sized strings (real ids are 22 to ~40 chars), as
+        // many as a guest sends at once. Anything bigger would crowd the published history.
         if (Array.isArray(meta.s)) {
           commented = meta.s
-            .filter((id): id is string => typeof id === 'string')
+            .filter((id): id is string => typeof id === 'string' && id.length > 0 && id.length <= 128)
             .slice(0, ORBIT_OUTBOX_SUGGESTION_LIMIT)
             .map(id => normalizeNavidromeExternalId(serverId, id));
         }
