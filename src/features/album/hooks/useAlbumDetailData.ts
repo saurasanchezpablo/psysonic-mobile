@@ -27,6 +27,7 @@ import { tryLoadArtistDetailMultiScope } from '@/lib/library/loadArtistDetailMul
 import {
   getLibraryBrowseScope,
   hasConfiguredLibraryBrowseScope,
+  scopeCoversWholeServer,
 } from '@/lib/library/libraryBrowseScope';
 import type { LibraryScopePair } from '@/lib/api/library/scopeReads';
 import { ownedEntityKey } from '@/lib/util/ownedEntityKey';
@@ -192,8 +193,12 @@ export function useAlbumDetailData(id: string | undefined): UseAlbumDetailDataRe
           );
           return;
         }
-        finishWithoutAlbum();
-        return;
+        // A whole-server scope has nothing to escape: an id its index lacks (a proxy's
+        // streaming items, an album added since the last sync) still opens from the server.
+        if (!scopeCoversWholeServer(browseScope.pairs, detailServerId)) {
+          finishWithoutAlbum();
+          return;
+        }
       }
 
       // Index-first when the local SQLite index is ready, not only when the
