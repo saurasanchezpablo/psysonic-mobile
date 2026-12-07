@@ -13,10 +13,12 @@ Psysonic. It installs next to the official Psysonic app and keeps its own data, 
 
 1. Copy the APK to the phone and open it. Allow installs from that app when Android asks.
 2. The APK is signed with a debug key, so Play Protect may warn about it: choose **More details →
-   Install anyway**.
-3. An update installs over the app only when it is signed with the same key. An APK built
-   elsewhere, such as the CI one, needs the old app uninstalled first. That removes its sign-in
-   and downloads.
+   Install anyway**. If it blocks the APK with no way to install, build it with your own key
+   (`PSYSONIC_ANDROID_SIGNING`, below).
+3. An update installs over the app only when it is signed with the same key. An APK with the
+   same id but another key (built on another machine, or a second CI run over the first) needs
+   the old app uninstalled first, which removes its sign-in and downloads. The CI APK has its
+   own id, so it installs next to this one.
 
 To build the APK yourself, see `MOBILE.md` → Building (Android SDK, NDK 28.2.13676358, JDK 17,
 Rust with the `aarch64-linux-android` target):
