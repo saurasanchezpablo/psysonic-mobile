@@ -148,6 +148,7 @@ case "${1:-}" in
     trap stop EXIT
     start
     cd "$REPO"
+    npm run --silent prebuild:release-notes >/dev/null # src/generated is git-ignored
     OCTO_E2E_URL="$OCTO" OCTO_E2E_ND_URL="$ND" OCTO_E2E_STATE="$S" npx vitest run src/test/octoFiesta.e2e.test.ts
     ;;
   *) echo "usage: $0 start|stop|test" >&2; exit 2 ;;
